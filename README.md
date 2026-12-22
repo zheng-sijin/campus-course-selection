@@ -2,6 +2,9 @@
 
 > **SpringBoot 3 + Vue 3 + MySQL 8 + Redis 7** 的高并发选课系统
 > 本科毕业设计 / 求职项目 · 模块化单体 · 不拆微服务
+>
+> GitHub 仓库：https://github.com/zheng-sijin/campus-course-selection
+> 接口契约：[接口文档总览](https://github.com/zheng-sijin/campus-course-selection/issues/2) · 项目笔记：[接手须知与开发日志](https://github.com/zheng-sijin/campus-course-selection/issues/1)
 
 [![CI](.github/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
 ![Java](https://img.shields.io/badge/Java-17-orange)
@@ -92,13 +95,29 @@ npm run dev                   # 5173，代理 /api -> 8080
 ```
 .
 ├── AGENT.md                 ★ Agent / 开发者接手说明（先读它）
-├── docs/                    方案、数据库、接口、分步计划、测试、ADR
+├── docs/                    方案、数据库、接口、分步计划、测试、ADR、协作流程
 ├── backend/                 Spring Boot 3 后端
 ├── frontend/                Vue 3 前端
 ├── docker-compose.yml       依赖与应用编排
-├── scripts/                 本地启动脚本
+├── scripts/                 本地启动脚本；github/issue.mjs 维护 Issue
 └── .github/workflows/ci.yml CI
 ```
+
+---
+
+## 协作与接口契约（前后端分离）
+
+本项目采用**后端先行、Issue 驱动契约**的协作方式：
+
+- 后端在 `backend/dev` 开发；每次提交后同步更新 GitHub 的接口文档 Issue 与项目笔记 Issue；
+- 后端完成后，前端 Agent 阅读带 `api-ready` 标签的 `api-doc` Issue，在 `frontend/dev` 开发；
+- `main` 为集成分支。
+
+开始前请阅读：
+
+- [AGENT.md](./AGENT.md)：工程规范、当前进度、已知坑
+- [docs/GITHUB-WORKFLOW.md](./docs/GITHUB-WORKFLOW.md)：分支、Issue 维护、每次提交的固定动作
+- GitHub Issues：[项目笔记 #1](https://github.com/zheng-sijin/campus-course-selection/issues/1) · [接口文档总览 #2](https://github.com/zheng-sijin/campus-course-selection/issues/2) · [Step 1 契约 #3](https://github.com/zheng-sijin/campus-course-selection/issues/3)
 
 ---
 
@@ -112,13 +131,21 @@ npm run dev                   # 5173，代理 /api -> 8080
 | [docs/03-接口设计.md](./docs/03-接口设计.md) | 统一响应、错误码、接口清单与示例 |
 | [docs/04-分步实施计划.md](./docs/04-分步实施计划.md) | Step 0~13 的实施顺序与验收标准 |
 | [docs/05-测试与压测方案.md](./docs/05-测试与压测方案.md) | 测试分层、JMeter 场景、故障演练 |
+| [docs/GITHUB-WORKFLOW.md](./docs/GITHUB-WORKFLOW.md) | 前后端分离协作、Issue 契约与每次提交同步流程 |
 | [docs/adr/](./docs/adr/) | 架构决策记录 |
 
 ---
 
 ## 当前状态
 
-**Step 0（骨架）已完成**，后续 Step 1~13 待开发。
+**Step 0（骨架）已完成**；**Step 1（认证与权限闭环）进行中**；后续 Step 2~13 待开发。
+
+当前协作基线：
+
+- GitHub 仓库已建立，`main` / `backend/dev` 已推送；
+- 项目笔记、接口文档总览、Step 1 契约已建立并置顶；
+- 每次提交必须同步 Issue（见 [docs/GITHUB-WORKFLOW.md](./docs/GITHUB-WORKFLOW.md)）；
+- 后端完成后由前端 Agent 阅读 `api-ready` 的接口 Issue，在 `frontend/dev` 开发。
 
 骨架已包含：
 

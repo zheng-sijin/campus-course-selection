@@ -3,16 +3,20 @@
 > 给任何接手的 Agent（或你自己）看的第一份文件。
 > 最后更新：2026-12-22
 > 仓库根目录：`D:\TestProject`
+> GitHub 仓库：https://github.com/zheng-sijin/campus-course-selection
+> 当前开发分支：`backend/dev`（前端阶段：`frontend/dev`；集成：`main`）
+> Issue 看板：[项目笔记 #1](https://github.com/zheng-sijin/campus-course-selection/issues/1) · [接口文档总览 #2](https://github.com/zheng-sijin/campus-course-selection/issues/2) · [Step 1 契约 #3](https://github.com/zheng-sijin/campus-course-selection/issues/3)
 
 ---
 
 ## 0. 三十秒版本
 
 - **项目**：校园课程抢选平台（SpringBoot 3 + Vue 3 + MySQL + Redis），本科毕设 / 求职项目
-- **当前阶段**：Step 0 骨架已完成并通过验证；下一步 **Step 1：认证与权限闭环**
+- **当前阶段**：Step 0 骨架已完成并通过验证；**Step 1：认证与权限闭环** 进行中（契约见 GitHub Issue #3）
 - **架构**：**模块化单体**，不拆微服务（见 `docs/adr/0001`）
 - **开发顺序**：严格按 `docs/04-分步实施计划.md` 的 Step 0→13，一次只做一个
 - **验收**：每一步都要跑通该 Step 的验收命令，并更新本文件 §8 与 `docs/04` 的勾选
+- **GitHub 协作**：前后端分离、后端先行；**每次提交后**必须维护接口文档 Issue 与项目笔记 Issue，见 `docs/GITHUB-WORKFLOW.md`
 - **最重要的一句话**：先读 `docs/01-技术方案.md` 与对应 Step，再动代码；不要凭直觉加框架
 
 ---
@@ -36,7 +40,7 @@
 | Step | 名称 | 状态 |
 |---|---|---|
 | 0 | 项目骨架 | ✅ 已完成 |
-| 1 | 认证与权限闭环 | ⬜ 待开始 |
+| 1 | 认证与权限闭环 | 🟡 进行中 |
 | 2 | 基础数据与教学班 | ⬜ 待开始 |
 | 3 | 选课核心（串行正确版） | ⬜ 待开始 |
 | 4 | Redis 预扣减 | ⬜ 待开始 |
@@ -68,7 +72,17 @@
 
 > 冒烟测试留下的测试课程（CS9999）已删除，数据库仍是干净的种子数据。
 
-**下一步：** 从 `Step 1` 开始。入口 Prompt 见 §7.2。
+**GitHub 协作（2026-12-22 建立）**
+
+| 项 | 内容 |
+|---|---|
+| 仓库 | https://github.com/zheng-sijin/campus-course-selection（public） |
+| 分支 | `main` 集成；`backend/dev` 后端；`frontend/dev` 前端（后端完成后切出） |
+| 接口文档 | [#2 总览与索引](https://github.com/zheng-sijin/campus-course-selection/issues/2) + 各 Step 的 `api-doc` Issue（Step 1 = #3） |
+| 项目笔记 | [#1 接手须知与开发日志](https://github.com/zheng-sijin/campus-course-selection/issues/1)（每次提交更新 + 评论） |
+| 操作手册 | `docs/GITHUB-WORKFLOW.md`；Issue 维护脚本 `scripts/github/issue.mjs` |
+
+**下一步：** 完成 Step 1（契约 #3 → 实现 → 验收 → 提交 → 更新 Issue）。入口 Prompt 见 §7.2。
 
 ---
 
@@ -156,14 +170,17 @@ D:\TestProject
 ├── docker-compose.yml    mysql(3307)/redis(6380)；--profile app 起前后端
 ├── .env.example          环境变量模板（.env 不入库）
 ├── .github/workflows/ci.yml
-├── scripts/              本地启动脚本
 ├── docs/
 │   ├── 01-技术方案.md    架构、并发、缓存、限流、AI、安全、可观测性
 │   ├── 02-数据库设计.md  24 张表、E-R、索引、种子数据
 │   ├── 03-接口设计.md    规范、错误码、接口清单与示例
 │   ├── 04-分步实施计划.md ★ 开发顺序唯一准绳
 │   ├── 05-测试与压测方案.md
+│   ├── GITHUB-WORKFLOW.md 前后端协作、Issue 契约与每次提交同步流程
 │   └── adr/              技术决策记录（0001 单体、0002 Redis Stream、0003 springdoc）
+├── scripts/
+│   ├── start-infra.ps1 / dev-backend.ps1 / dev-frontend.ps1
+│   └── github/issue.mjs  Issue 查看/创建/编辑/评论（从 GCM 取 token）
 ├── backend/
 │   ├── pom.xml
 │   ├── Dockerfile
@@ -286,10 +303,27 @@ DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
 4. **写代码**：先实体/Mapper → 纯逻辑组件 + 单测 → Service → Controller
 5. **自测**：单测 → 接口验收（Step 的验收命令）→ 用 Swagger 点一遍
 6. **收尾**：更新 `docs/03`、`docs/01`（如设计有变）、`docs/04` 勾选、本文件 §2/§8 进度
-7. **提交**：`feat(stepN): ...`，小步提交；提交前 `git status` 检查无构建产物/密钥
-8. **交接**：在 §11 变更记录写一行
+7. **提交并推送**：`feat(stepN): ...`，小步提交；提交前 `git status` 检查无构建产物/密钥；`git push origin backend/dev`
+8. **同步 GitHub Issue**：每次提交后更新 #1 项目笔记、#2 变更日志、对应 `api-doc` 契约 Issue（见 §7.4 与 `docs/GITHUB-WORKFLOW.md`）
+9. **交接**：在 §11 变更记录写一行；需要前端接手的模块打 `api-ready`
 
 **不允许**跳过验收、不允许"先欠着文档"、不允许把两个 Step 揉在一起做（除明确并行）。
+
+### 7.4 GitHub Issue 协作（硬性要求）
+
+- **每次提交后**（不是每个 Step 结束后）都要更新：
+  1. 对应 `api-doc` Issue：字段/示例/错误码/行为/验收记录/变更记录；
+  2. [#2 接口文档总览](https://github.com/zheng-sijin/campus-course-selection/issues/2)：追加提交变更日志，错误码变化同步表；
+  3. [#1 项目笔记](https://github.com/zheng-sijin/campus-course-selection/issues/1)：当前状态 + 提交日志 + 一条评论。
+- 每次提交必须 `git push` 到远端分支（后端阶段为 `backend/dev`）；Issue 里记录短 SHA，便于前端对照。
+- Issue 的维护用 `scripts/github/issue.mjs`（凭据从 GCM 读取，不要打印/提交 token）：
+  ```powershell
+  node scripts/github/issue.mjs view 3
+  node scripts/github/issue.mjs edit 3 --body-file "$env:TEMP\api-step1.md"
+  node scripts/github/issue.mjs comment 1 --body-file "$env:TEMP\commit-note.md"
+  ```
+- 前端 Agent 接手：只读 `api-ready` 的 `api-doc` Issue 开发（详见 `docs/GITHUB-WORKFLOW.md` §7）。
+- 详细流程与示例见 `docs/GITHUB-WORKFLOW.md`。
 
 ### 7.2 给 Agent 的入口 Prompt（可直接复用）
 
@@ -321,7 +355,7 @@ DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
 | Step | 状态 | 完成日期 | 备注 |
 |---|---|---|---|
 | 0 | ✅ | 2026-12-22 | 骨架 + 冒烟通过 |
-| 1 | ⬜ | | 下一步 |
+| 1 | 🟡 | | 开发中；契约见 #3 |
 | 2 | ⬜ | | |
 | 3 | ⬜ | | |
 | 4 | ⬜ | | |
@@ -371,6 +405,8 @@ DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
 16. **CI 里 `npm ci` 需要 `package-lock.json`**：已在仓库中，不要删。
 17. **`mvn test` 目前只有 3 个单测**，没有 Spring 上下文测试；要加集成测试请用 Testcontainers，否则会因连不上 DB/Redis 失败。
 18. **Spring Boot 3.5.16 与 springdoc 2.8.13** 已验证可用；升级前先看 `docs/adr/0003`。
+19. **GitHub Issue 维护**：使用 `scripts/github/issue.mjs`（凭据来自 GCM）；不要把 token 写进命令历史、Issue 或仓库；每次提交后都要同步 Issue，否则前端契约会失真。
+20. **PowerShell 5.1 的 JSON 陷阱**：不要用 `Get-Content -Raw | ConvertTo-Json` 直接拼 Issue 正文（中文/大正文容易出错）；写 UTF-8 markdown 文件，用 `scripts/github/issue.mjs --body-file` 上传。
 
 ---
 
@@ -379,6 +415,7 @@ DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
 | 日期 | 变更 | 负责人 |
 |---|---|---|
 | 2026-12-22 | 初始骨架：后端/前端/数据库/文档/部署/CI/ADR | 初始搭建 |
+| 2026-12-22 | 建立 GitHub 仓库、`backend/dev` 分支与 Issue 协作工作流；新增 `docs/GITHUB-WORKFLOW.md`、`scripts/github/issue.mjs`；Step 1 契约 Issue #3 | Lead |
 | | | |
 
 ---
@@ -407,3 +444,6 @@ DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
 - ❌ 把 `Entity` 直接作为接口入参/出参
 - ❌ 为了"看起来高级"而堆框架（Netty、Seata、ES 等，除非有 ADR 说明）
 - ❌ 提交构建产物（`target/`、`node_modules/`、`dist/`）或 `.env`
+- ❌ 在 `main` 直接开发（后端阶段用 `backend/dev`，前端阶段用 `frontend/dev`）
+- ❌ 提交后不同步 GitHub Issue（接口文档 / 项目笔记）；前端只能按 `api-ready` 契约开发
+- ❌ 打印或提交 GitHub token、密码、私钥
