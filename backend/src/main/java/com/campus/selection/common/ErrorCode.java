@@ -20,6 +20,9 @@ public enum ErrorCode {
     // 401xx 认证
     UNAUTHORIZED(40100, "未登录或登录已过期"),
     INVALID_CREDENTIALS(40101, "用户名或密码错误"),
+    LOGIN_LOCKED(40102, "登录失败次数过多，请 15 分钟后再试"),
+    USERNAME_EXISTS(40103, "用户名已存在"),
+    CANNOT_DISABLE_SELF(40104, "不能禁用当前登录账号"),
 
     // 403xx 授权
     FORBIDDEN(40300, "无权限访问"),

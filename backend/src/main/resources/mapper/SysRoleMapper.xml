@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.selection.module.user.mapper.SysRoleMapper">
+
+    <!-- 按角色编码批量查询（创建用户时校验角色是否存在），按 id 升序 -->
+    <select id="selectByCodes" resultType="com.campus.selection.module.user.entity.SysRole">
+        SELECT id, code, name, description
+        FROM sys_role
+        WHERE deleted = 0
+          AND code IN
+        <foreach collection="codes" item="code" open="(" separator="," close=")">
+            #{code}
+        </foreach>
+        ORDER BY id ASC
+    </select>
+
+    <!-- 角色列表，按 id 升序 -->
+    <select id="selectAllOrderById" resultType="com.campus.selection.module.user.entity.SysRole">
+        SELECT id, code, name, description
+        FROM sys_role
+        WHERE deleted = 0
+        ORDER BY id ASC
+    </select>
+
+</mapper>

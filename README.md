@@ -138,12 +138,18 @@ npm run dev                   # 5173，代理 /api -> 8080
 
 ## 当前状态
 
-**Step 0（骨架）已完成**；**Step 1（认证与权限闭环）进行中**；后续 Step 2~13 待开发。
+**Step 0（骨架）已完成**；**Step 1（认证与权限闭环）已完成**；下一步 **Step 2（基础数据与教学班管理）**。
+
+Step 1 已交付：
+
+- refresh token 轮换、登出黑名单、登录失败锁定（40102）、登录日志、操作日志（脱敏）、动态菜单、用户管理、角色列表；
+- 前端对接契约：[Step 1 接口契约 #3](https://github.com/zheng-sijin/campus-course-selection/issues/3)（已 `api-ready`）；
+- 验收：`mvn test` 113 tests、`scripts/smoke-step1.ps1` 85/0、Flyway V1–V3。
 
 当前协作基线：
 
 - GitHub 仓库已建立，`main` / `backend/dev` 已推送；
-- 项目笔记、接口文档总览、Step 1 契约已建立并置顶；
+- 项目笔记、接口文档总览、Step 1 契约已建立并置顶（#3 已 `api-ready`）；
 - 每次提交必须同步 Issue（见 [docs/GITHUB-WORKFLOW.md](./docs/GITHUB-WORKFLOW.md)）；
 - 后端完成后由前端 Agent 阅读 `api-ready` 的接口 Issue，在 `frontend/dev` 开发。
 

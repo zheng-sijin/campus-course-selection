@@ -73,7 +73,8 @@
    ```
 4. 提交并推送：
    ```powershell
-   git add -A
+   # 只加入本次要提交的文件；不要盲目 git add -A（工作区可能有别人的未跟踪文件）
+   git add <path1> <path2> ...
    git commit -m "feat(step1): ..."
    git push origin backend/dev
    ```
@@ -212,5 +213,5 @@ $token = ($cred | Where-Object { $_ -match '^password=' }) -replace '^password='
 - 仓库、`main`、`backend/dev` 已建立并推送；
 - Issue #1/#2/#3 已创建并置顶 #1/#2；标签已建；
 - 工作流脚本 `scripts/github/issue.mjs` 已加入本仓库；
-- Step 1 契约草案见 #3，开发中；
-- 下一步：Step 1 后端实现 → 验收 → 提交并更新 Issue。
+- Step 1 已完成并验收：`mvn test` 113 tests、`scripts/smoke-step1.ps1` 85/0、Flyway V1–V3；#3 已定稿并标 `api-ready`（验收记录与变更日志在 Issue 中）；
+- 下一步：Step 2 基础数据与教学班管理——先创建 Step 2 的 `api-doc` 契约 Issue，再实现、验收、提交并同步 Issue。

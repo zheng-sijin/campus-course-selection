@@ -2,6 +2,7 @@ package com.campus.selection.module.course.controller;
 
 import com.campus.selection.common.PageResult;
 import com.campus.selection.common.Result;
+import com.campus.selection.common.audit.OperationLog;
 import com.campus.selection.common.idempotent.Idempotent;
 import com.campus.selection.module.course.dto.CourseCreateRequest;
 import com.campus.selection.module.course.service.CourseService;
@@ -51,6 +52,7 @@ public class CourseController {
     @Operation(summary = "新增课程（管理员）")
     @PreAuthorize("hasRole('ADMIN')")
     @Idempotent(keyPrefix = "course:create", expireSeconds = 30)
+    @OperationLog(action = "新增课程", resource = "course")
     @PostMapping
     public Result<Long> create(@Valid @RequestBody CourseCreateRequest request) {
         return Result.ok(courseService.create(request));

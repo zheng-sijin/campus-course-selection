@@ -22,6 +22,9 @@ public class JwtProperties {
     /** access token 有效期 */
     private Duration accessTokenTtl = Duration.ofHours(2);
 
+    /** refresh token 有效期（不透明 UUID，只存 Redis；默认 7 天） */
+    private Duration refreshTokenTtl = Duration.ofDays(7);
+
     /** 签发者 */
     private String issuer = "course-selection";
 }

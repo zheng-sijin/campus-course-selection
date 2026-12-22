@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.selection.module.user.mapper.SysMenuMapper">
+
+    <!--
+        当前用户可见菜单：经 sys_user_role → sys_role_menu 关联到 sys_menu；
+        只取启用（status=1）、未删除、type in (1,2) 的目录/菜单（不返回 type=3 按钮）。
+        父节点被禁用/未授权时不会出现在结果中，由 MenuService 组装树时丢弃孤儿节点。
+        同级排序：sort ASC, id ASC（Service 组装时也会做同样的兜底排序）。
+    -->
+    <select id="selectEnabledMenusByUserId" resultType="com.campus.selection.module.user.entity.SysMenu">
+        SELECT DISTINCT
+            m.id,
+            m.parent_id,
+            m.name,
+            m.path,
+            m.permission,
+            m.icon,
+            m.type,
+            m.sort,
+            m.status
+        FROM sys_user_role ur
+        JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0
+        JOIN sys_role_menu rm ON rm.role_id = ur.role_id
+        JOIN sys_menu m ON m.id = rm.menu_id
+        WHERE ur.user_id = #{userId}
+          AND m.deleted = 0
+          AND m.status = 1
+          AND m.type IN (1, 2)
+        ORDER BY m.sort ASC, m.id ASC
+    </select>
+
+</mapper>

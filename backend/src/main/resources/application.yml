@@ -79,6 +79,7 @@ app:
   jwt:
     secret: ${JWT_SECRET:cs-dev-secret-key-please-change-in-production-0123456789abcdef}
     access-token-ttl: 2h
+    refresh-token-ttl: 7d
     issuer: course-selection
 
 logging:

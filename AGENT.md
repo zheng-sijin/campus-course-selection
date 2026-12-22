@@ -12,7 +12,7 @@
 ## 0. 三十秒版本
 
 - **项目**：校园课程抢选平台（SpringBoot 3 + Vue 3 + MySQL + Redis），本科毕设 / 求职项目
-- **当前阶段**：Step 0 骨架已完成并通过验证；**Step 1：认证与权限闭环** 进行中（契约见 GitHub Issue #3）
+- **当前阶段**：Step 0 骨架、**Step 1 认证与权限闭环** 均已完成（2026-12-22）；下一步 **Step 2：基础数据与教学班管理**
 - **架构**：**模块化单体**，不拆微服务（见 `docs/adr/0001`）
 - **开发顺序**：严格按 `docs/04-分步实施计划.md` 的 Step 0→13，一次只做一个
 - **验收**：每一步都要跑通该 Step 的验收命令，并更新本文件 §8 与 `docs/04` 的勾选
@@ -40,7 +40,7 @@
 | Step | 名称 | 状态 |
 |---|---|---|
 | 0 | 项目骨架 | ✅ 已完成 |
-| 1 | 认证与权限闭环 | 🟡 进行中 |
+| 1 | 认证与权限闭环 | ✅ 已完成（2026-12-22） |
 | 2 | 基础数据与教学班 | ⬜ 待开始 |
 | 3 | 选课核心（串行正确版） | ⬜ 待开始 |
 | 4 | Redis 预扣减 | ⬜ 待开始 |
@@ -54,23 +54,26 @@
 | 12 | 测试与压测 | ⬜ 待开始 |
 | 13 | 工程化交付 | ⬜ 待开始 |
 
-**最近一次验证（2026-12-22）**
+**最近一次验证（2026-12-22，Step 1 验收）**
 
 | 项 | 结果 |
 |---|---|
 | `mvn -B -ntp -DskipTests package` | ✅ BUILD SUCCESS |
-| `mvn -B -ntp test` | ✅ 3 tests passed |
-| `npm run build` | ✅ vue-tsc + vite build 通过（约 11s） |
+| `mvn -B -ntp test` | ✅ **113 tests passed**（0 failures / 0 errors） |
+| `scripts/smoke-step1.ps1` | ✅ **85 passed / 0 failed**（真实后端 + DB/Redis） |
+| `cd frontend; npm run build` | ✅ vue-tsc + vite build 通过（约 10.5s） |
 | MySQL/Redis 容器 | ✅ healthy（3307 / 6380） |
-| Flyway V1/V2 | ✅ 24 张表 + 种子数据执行成功 |
-| 登录 `student01/123456` | ✅ code=0，返回 STUDENT |
-| `GET /courses`（带 token） | ✅ total=8 |
-| `POST /courses`（admin + 幂等） | ✅ 第一次成功，同请求号第二次 40901 |
-| `POST /courses`（student） | ✅ 40300 无权限 |
+| Flyway V1/V2/V3 | ✅ 24 张表 + 种子数据 + `sys_operation_log.resource` 执行成功 |
+| 登录 / 刷新轮换 / 旧 refresh 重放 | ✅ 返回 refreshToken；旧 refresh → 40100；旧 access 仍有效（已知限制） |
+| 登出 / 黑名单 / refresh 吊销 | ✅ 原 access → HTTP 401 + 40100；重复登出 HTTP 401 |
+| 失败锁定 | ✅ 前 5 次 40101；第 6 次 40102；lock TTL 900s；清锁后恢复 |
+| 菜单 `/auth/menus` | ✅ admin 6 / student 3 / teacher 2 个节点；父节点禁用不返回子节点 |
+| 用户管理 / 角色 | ✅ 分页/筛选/创建/重复 40103/自禁用 40104/启禁用；student 访问 /users → HTTP 200 + 40300 |
+| 登录/操作日志 | ✅ `sys_login_log` 与 `sys_operation_log` 有记录；`password` 脱敏为 `***`；`resource` 落库 |
 | `/api/actuator/health` | ✅ UP（db/redis UP） |
 | `/api/v3/api-docs`、`/api/swagger-ui/index.html` | ✅ 200 |
 
-> 冒烟测试留下的测试课程（CS9999）已删除，数据库仍是干净的种子数据。
+> 验收后数据库状态：`sys_user`=4、`course`=8，无 smoke 用户/课程残留；**保留验收产生的 `sys_login_log` / `sys_operation_log` 审计记录**。需要干净库时 `docker compose down -v && docker compose up -d` 重建。
 
 **GitHub 协作（2026-12-22 建立）**
 
@@ -78,11 +81,11 @@
 |---|---|
 | 仓库 | https://github.com/zheng-sijin/campus-course-selection（public） |
 | 分支 | `main` 集成；`backend/dev` 后端；`frontend/dev` 前端（后端完成后切出） |
-| 接口文档 | [#2 总览与索引](https://github.com/zheng-sijin/campus-course-selection/issues/2) + 各 Step 的 `api-doc` Issue（Step 1 = #3） |
+| 接口文档 | [#2 总览与索引](https://github.com/zheng-sijin/campus-course-selection/issues/2) + 各 Step 的 `api-doc` Issue（Step 1 = #3，已 `api-ready`） |
 | 项目笔记 | [#1 接手须知与开发日志](https://github.com/zheng-sijin/campus-course-selection/issues/1)（每次提交更新 + 评论） |
-| 操作手册 | `docs/GITHUB-WORKFLOW.md`；Issue 维护脚本 `scripts/github/issue.mjs` |
+| 操作手册 | `docs/GITHUB-WORKFLOW.md`；Issue 维护脚本 `scripts/github/issue.mjs`；验收脚本 `scripts/smoke-step1.ps1` |
 
-**下一步：** 完成 Step 1（契约 #3 → 实现 → 验收 → 提交 → 更新 Issue）。入口 Prompt 见 §7.2。
+**下一步：** Step 2 基础数据与教学班管理（先读 `docs/04` Step 2，按流程创建 Step 2 接口契约 Issue 后实现）。入口 Prompt 见 §7.2。
 
 ---
 
@@ -180,6 +183,7 @@ D:\TestProject
 │   └── adr/              技术决策记录（0001 单体、0002 Redis Stream、0003 springdoc）
 ├── scripts/
 │   ├── start-infra.ps1 / dev-backend.ps1 / dev-frontend.ps1
+│   ├── smoke-step1.ps1   Step 1 端到端验收（真实后端 + DB/Redis）
 │   └── github/issue.mjs  Issue 查看/创建/编辑/评论（从 GCM 取 token）
 ├── backend/
 │   ├── pom.xml
@@ -192,7 +196,7 @@ D:\TestProject
 │       │   └── module/       auth、course、user（后续 auth/selection/term/ai/...）
 │       └── resources
 │           ├── application.yml / dev / prod
-│           ├── db/migration/V1__init_schema.sql、V2__seed_data.sql
+│           ├── db/migration/V1__init_schema.sql、V2__seed_data.sql、V3__add_operation_log_resource.sql
 │           ├── mapper/CourseMapper.xml
 │           └── scripts/seat_deduct.lua、seat_release.lua、rate_limit.lua
 └── frontend/
@@ -355,7 +359,7 @@ DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
 | Step | 状态 | 完成日期 | 备注 |
 |---|---|---|---|
 | 0 | ✅ | 2026-12-22 | 骨架 + 冒烟通过 |
-| 1 | 🟡 | | 开发中；契约见 #3 |
+| 1 | ✅ | 2026-12-22 | 113 tests；smoke 85/0；契约 #3 已 `api-ready` |
 | 2 | ⬜ | | |
 | 3 | ⬜ | | |
 | 4 | ⬜ | | |
@@ -403,10 +407,16 @@ DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
 14. **幂等注解不强制**：请求未带 `X-Request-Id` 时直接放行；核心选课最终靠数据库唯一索引兜底。
 15. **`@EnableCaching` + Caffeine**：`CourseService.detail` 目前是 L1 缓存；Step 6 会替换成两级缓存，注意清掉旧注解避免双重缓存。
 16. **CI 里 `npm ci` 需要 `package-lock.json`**：已在仓库中，不要删。
-17. **`mvn test` 目前只有 3 个单测**，没有 Spring 上下文测试；要加集成测试请用 Testcontainers，否则会因连不上 DB/Redis 失败。
+17. **`mvn test` 目前有 113 个单测**（Step 1 后），仍无 Spring 上下文/真实 DB 集成测试；要加集成测试请用 Testcontainers，否则会因连不上 DB/Redis 失败；端到端用 `scripts/smoke-step1.ps1`（需要后端已启动）。
 18. **Spring Boot 3.5.16 与 springdoc 2.8.13** 已验证可用；升级前先看 `docs/adr/0003`。
 19. **GitHub Issue 维护**：使用 `scripts/github/issue.mjs`（凭据来自 GCM）；不要把 token 写进命令历史、Issue 或仓库；每次提交后都要同步 Issue，否则前端契约会失真。
 20. **PowerShell 5.1 的 JSON 陷阱**：不要用 `Get-Content -Raw | ConvertTo-Json` 直接拼 Issue 正文（中文/大正文容易出错）；写 UTF-8 markdown 文件，用 `scripts/github/issue.mjs --body-file` 上传。
+21. **Windows PowerShell 5.1 空 POST 会带 `application/x-www-form-urlencoded`**：`POST /auth/logout` 的 `@RequestBody(required=false)` 仍可能先报 415；`AuthController` 内仅对 `/auth/logout` 空体用 `@ExceptionHandler(HttpMediaTypeNotSupportedException)` 兼容（路径守卫；登录/刷新带错 Content-Type 返回 40000）。该 handler 内必须自行 `try/catch` 转统一 `Result`（`@ExceptionHandler` 方法里再抛异常不会走 GlobalExceptionHandler，会变 HTTP 500）；`contentLength != 0` 视为可能非空。不要删除或扩大该兼容；`GlobalExceptionHandler` 也已兜底 `HttpMediaTypeNotSupportedException` → 40000。
+22. **登录锁定 Redis key 归一化**：`auth:fail:{username}` / `auth:lock:{username}` 使用 trim + lowercase；排查/清理时用归一化后的 key；`auth:lock` TTL 900s、`auth:fail` 首次失败起 300s。测试中清锁：`docker exec cs-redis redis-cli DEL auth:fail:student01 auth:lock:student01`。
+23. **操作日志切面顺序**：`@Idempotent`（`@Order(1)`）在 `@OperationLog`（`@Order(2)`）外层，幂等重复请求不写操作日志；被 `@PreAuthorize` 拒绝的写请求会记录 `success=0`；`sys_operation_log.resource` 由 V3 迁移新增；`request_body` 超过 4000 字符截断并递归脱敏（子串匹配 password/passwd/pwd/token/secret/credential/authorization）。
+24. **`spring.jackson.date-format` 对 `LocalDateTime` 不生效**：`UserVO` 的时间字段已加 `@JsonFormat(pattern="yyyy-MM-dd HH:mm:ss")`；既有 `CourseVO` 等仍可能输出 ISO 格式，Step 2/后续统一处理时注意。
+25. **认证依赖 Redis**：登录（refresh 存储 + 失败锁定）、刷新、登出依赖 Redis；Redis 不可用时可能 50000；黑名单校验在 Redis 异常时 fail-open。`LoginLogService` / `OperationLogService` 使用 `REQUIRES_NEW` 独立事务，落库失败只 WARN，不影响业务响应。
+26. **输入严格性**：`PUT /users/{id}/status` 的 `status` 用自定义 Jackson 反序列化，只接受整型 0/1（`"0"`、`1.5` 等 → 40000，避免误禁用）；登录 `username` 查库前 trim；创建用户 `roles` 编码 trim+大写归一（与筛选一致）；登录/刷新 `roles` 按角色 id 排序。改这些字段/反序列化时，同步 `UserStatusJsonTest`、`AuthControllerWebTest`、`smoke-step1.ps1`。
 
 ---
 
@@ -416,16 +426,18 @@ DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
 |---|---|---|
 | 2026-12-22 | 初始骨架：后端/前端/数据库/文档/部署/CI/ADR | 初始搭建 |
 | 2026-12-22 | 建立 GitHub 仓库、`backend/dev` 分支与 Issue 协作工作流；新增 `docs/GITHUB-WORKFLOW.md`、`scripts/github/issue.mjs`；Step 1 契约 Issue #3 | Lead |
+| 2026-12-22 | Step 1 认证与权限闭环：refresh/logout/锁定/黑名单/登录日志/操作日志/菜单/用户管理/角色；新增 V3 迁移与 `scripts/smoke-step1.ps1`；113 tests、smoke 85/0 | Lead + backend-auth + backend-user + reviewer |
 | | | |
 
 ---
 
 ## 12. 待办与下一步
 
-**立即下一步：Step 1 认证与权限闭环**
+**立即下一步：Step 2 基础数据与教学班管理**
 
-- 详见 `docs/04-分步实施计划.md` Step 1
-- 关键交付：refresh/logout/黑名单、登录失败锁定、登录日志、操作日志、菜单接口、用户管理
+- 详见 `docs/04-分步实施计划.md` Step 2（学院/专业/学期/先修/教学班/上课时间 + 缓存）
+- 先在 GitHub 创建 Step 2 的 `api-doc` 契约 Issue（继承 #2 约定），再实现、验收、提交并同步 Issue
+- Step 1 接口契约见 #3（已 `api-ready`）；前端暂不启动，等后端 Steps 2–10 完成或按 Lead 约定分阶段交接
 
 **后续：** Step 2 → 3 → 4 → 5（并发主线）→ 6/7/8（性能与可观测）→ 9/10（AI/候补）→ 11（前端）→ 12（测试压测）→ 13（交付）
 

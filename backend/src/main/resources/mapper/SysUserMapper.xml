@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.selection.module.user.mapper.SysUserMapper">
+
+    <!--
+        用户分页：keyword 对 username/real_name 模糊匹配，role 为角色编码精确过滤（未知角色自然返回空页）；
+        排序固定 id DESC（新建用户在前）。roles 由 Service 二次批量查询装配，避免 N+1。
+    -->
+    <select id="selectUserPage" resultType="com.campus.selection.module.user.vo.UserVO">
+        SELECT
+            u.id,
+            u.username,
+            u.real_name,
+            u.user_type,
+            u.email,
+            u.phone,
+            u.status,
+            u.last_login_at,
+            u.created_at,
+            u.updated_at
+        FROM sys_user u
+        <where>
+            u.deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (u.username LIKE CONCAT('%', #{keyword}, '%') OR u.real_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="role != null and role != ''">
+                AND EXISTS (
+                    SELECT 1
+                    FROM sys_user_role ur
+                    JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0
+                    WHERE ur.user_id = u.id
+                      AND r.code = #{role}
+                )
+            </if>
+        </where>
+        ORDER BY u.id DESC
+    </select>
+
+    <!-- 批量查询用户角色编码：按 user_id、role_id 升序，保证 roles 顺序与角色 id 升序一致 -->
+    <select id="selectUserRoleCodes"
+            resultType="com.campus.selection.module.user.mapper.SysUserMapper$UserRoleCode">
+        SELECT
+            ur.user_id,
+            r.code
+        FROM sys_user_role ur
+        JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0
+        WHERE ur.user_id IN
+        <foreach collection="userIds" item="userId" open="(" separator="," close=")">
+            #{userId}
+        </foreach>
+        ORDER BY ur.user_id ASC, r.id ASC
+    </select>
+
+    <!-- 批量绑定用户角色；调用方已去重且校验角色存在，created_at 使用数据库默认值 -->
+    <insert id="insertUserRoles">
+        INSERT INTO sys_user_role (user_id, role_id)
+        VALUES
+        <foreach collection="roleIds" item="roleId" separator=",">
+            (#{userId}, #{roleId})
+        </foreach>
+    </insert>
+
+    <!--
+        用户名全局唯一：唯一索引 uk_user_username 不含 deleted，逻辑删除后的用户名仍不可复用，
+        因此这里故意不附加 deleted = 0（与契约“全局唯一（忽略逻辑删除）”一致）。
+    -->
+    <select id="countByUsername" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_user
+        WHERE username = #{username}
+    </select>
+
+</mapper>
