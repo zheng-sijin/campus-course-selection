@@ -1,0 +1,27 @@
+# Java / Maven
+backend/target/
+*.class
+
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 本地环境与密钥（.env.example 会入库，.env 不入库）
+.env
+*.log
+
+# 本地临时产物
+backend/build.log
+backend/test.log
+frontend/install.log

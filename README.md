@@ -1,0 +1,165 @@
+# 校园课程抢选平台
+
+> **SpringBoot 3 + Vue 3 + MySQL 8 + Redis 7** 的高并发选课系统
+> 本科毕业设计 / 求职项目 · 模块化单体 · 不拆微服务
+
+[![CI](.github/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
+![Java](https://img.shields.io/badge/Java-17-orange)
+![SpringBoot](https://img.shields.io/badge/SpringBoot-3.5.16-green)
+![Vue](https://img.shields.io/badge/Vue-3.5-42b883)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
+
+---
+
+## 它解决什么问题
+
+高校选课开放瞬间，热门教学班被瞬时打爆；而选课不是"扣库存"那么简单——它要同时满足**时间冲突、学分上限、先修课、同课多班互斥**四类约束。
+
+本项目在 2000 并发下保证：
+
+- **0 超卖**（Redis + Lua 预扣 + DB CHECK 兜底 + 对账）
+- **0 约束违规**（事务内校验 + 唯一索引）
+- 选课接口 **P99 < 200ms**（预扣 + 入队路径）
+
+技术主线：**Redis 预扣 → Redis Stream 削峰 → 消费端幂等落库 → 对账补偿**，外加 JWT + RBAC、Caffeine/Redis 两级缓存、令牌桶限流、Prometheus 可观测性、LLM 选课顾问。
+
+> 与"秒杀系统的区别"、"为什么不用微服务"、"为什么用 Redis Stream 而不是 RocketMQ"，见 `docs/01-技术方案.md` 与 `docs/adr/`。
+
+---
+
+## 技术栈
+
+| 层 | 技术 |
+|---|---|
+| 后端 | Spring Boot 3.5.16、Spring Security + JWT、MyBatis-Plus 3.5.19、Flyway、Actuator/Prometheus |
+| 数据 | MySQL 8.0.33、Redis 7（缓存 / 预扣 / 幂等 / Stream） |
+| 前端 | Vue 3.5、Vite 6、TypeScript、Element Plus、Pinia、ECharts |
+| 部署 | Docker Compose、Nginx、GitHub Actions |
+
+完整选型与理由：`docs/01-技术方案.md` §3.4。
+
+---
+
+## 快速开始
+
+### 0. 前置
+
+JDK 17（`JAVA_HOME`）、Maven 3.9+、Node 22、Docker。
+
+> 本机 PATH 上的 `java` 可能是 1.8，`mvn` 会用 `JAVA_HOME`（17）；请不要直接 `java -jar`，除非确认是 JDK 17。
+
+### 1. 启动依赖
+
+```powershell
+docker compose up -d          # MySQL 3307 + Redis 6380
+```
+
+### 2. 启动后端
+
+```powershell
+cd backend
+mvn -B -ntp spring-boot:run   # Flyway 自动建表 + 种子数据，监听 8080，前缀 /api
+```
+
+### 3. 启动前端
+
+```powershell
+cd frontend
+npm install
+npm run dev                   # 5173，代理 /api -> 8080
+```
+
+### 4. 打开
+
+| 地址 | 说明 |
+|---|---|
+| http://localhost:5173 | 前端 |
+| http://localhost:8080/api/swagger-ui/index.html | 接口文档 |
+| http://localhost:8080/api/actuator/health | 健康检查 |
+
+### 5. 登录
+
+| 账号 | 密码 | 角色 |
+|---|---|---|
+| `student01` | `123456` | 学生 |
+| `teacher01` | `123456` | 教师 |
+| `admin` | `123456` | 管理员 |
+
+---
+
+## 目录结构
+
+```
+.
+├── AGENT.md                 ★ Agent / 开发者接手说明（先读它）
+├── docs/                    方案、数据库、接口、分步计划、测试、ADR
+├── backend/                 Spring Boot 3 后端
+├── frontend/                Vue 3 前端
+├── docker-compose.yml       依赖与应用编排
+├── scripts/                 本地启动脚本
+└── .github/workflows/ci.yml CI
+```
+
+---
+
+## 文档
+
+| 文档 | 内容 |
+|---|---|
+| [AGENT.md](./AGENT.md) | 接手说明、当前进度、已知坑、开发流程 |
+| [docs/01-技术方案.md](./docs/01-技术方案.md) | 架构、并发控制、缓存、限流、AI、安全、可观测性 |
+| [docs/02-数据库设计.md](./docs/02-数据库设计.md) | 24 张表、E-R、索引、种子数据 |
+| [docs/03-接口设计.md](./docs/03-接口设计.md) | 统一响应、错误码、接口清单与示例 |
+| [docs/04-分步实施计划.md](./docs/04-分步实施计划.md) | Step 0~13 的实施顺序与验收标准 |
+| [docs/05-测试与压测方案.md](./docs/05-测试与压测方案.md) | 测试分层、JMeter 场景、故障演练 |
+| [docs/adr/](./docs/adr/) | 架构决策记录 |
+
+---
+
+## 当前状态
+
+**Step 0（骨架）已完成**，后续 Step 1~13 待开发。
+
+骨架已包含：
+
+- 可运行的前后端 + Flyway 24 张表 + 种子数据
+- 登录/课程查询/新增课程/幂等/权限 的完整链路
+- 统一响应、错误码、全局异常、traceId
+- Swagger 文档、Prometheus 指标、Docker/CI/文档
+
+开发进度与下一步见 [AGENT.md](./AGENT.md) §2、§8。
+
+---
+
+## 常用命令
+
+```powershell
+# 后端
+cd backend
+mvn -B -ntp test              # 单测
+mvn -B -ntp -DskipTests package
+
+# 前端
+cd frontend
+npm run build                 # 类型检查 + 构建
+npm run type-check
+
+# 重置数据库（清空全部数据）
+docker compose down -v
+docker compose up -d
+
+# 全栈容器
+docker compose --profile app up -d --build
+```
+
+---
+
+## 说明
+
+- 端口使用 3307 / 6380，避免与本机已有的 MySQL / Redis 冲突
+- 不引入 Knife4j（与 springdoc 2.8 不兼容），接口文档使用 Swagger UI
+- 不拆微服务（理由见 `docs/adr/0001`）
+
+## License
+
+MIT

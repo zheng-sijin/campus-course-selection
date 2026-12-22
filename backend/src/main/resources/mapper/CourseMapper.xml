@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.selection.module.course.mapper.CourseMapper">
+
+    <sql id="Base_Column_List">
+        c.id,
+        c.code,
+        c.name,
+        c.credit,
+        c.hours,
+        c.course_type,
+        c.department_id,
+        d.name AS department_name,
+        c.description,
+        c.status,
+        c.created_at,
+        c.updated_at
+    </sql>
+
+    <select id="selectCoursePage" resultType="com.campus.selection.module.course.vo.CourseVO">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM course c
+        LEFT JOIN sys_department d ON d.id = c.department_id AND d.deleted = 0
+        <where>
+            c.deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (c.name LIKE CONCAT('%', #{keyword}, '%') OR c.code LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="departmentId != null">
+                AND c.department_id = #{departmentId}
+            </if>
+        </where>
+        ORDER BY c.id DESC
+    </select>
+
+    <select id="selectCourseDetail" resultType="com.campus.selection.module.course.vo.CourseVO">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM course c
+        LEFT JOIN sys_department d ON d.id = c.department_id AND d.deleted = 0
+        WHERE c.id = #{id} AND c.deleted = 0
+    </select>
+
+</mapper>

@@ -1,0 +1,14 @@
+# 生产环境：所有连接信息均来自环境变量，禁止在配置文件里写死
+logging:
+  level:
+    com.campus.selection: info
+    org.springframework.security: warn
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+management:
+  endpoint:
+    health:
+      show-details: never

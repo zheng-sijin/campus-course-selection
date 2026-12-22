@@ -1,0 +1,409 @@
+# AGENT.md — 项目接手说明
+
+> 给任何接手的 Agent（或你自己）看的第一份文件。
+> 最后更新：2026-12-22
+> 仓库根目录：`D:\TestProject`
+
+---
+
+## 0. 三十秒版本
+
+- **项目**：校园课程抢选平台（SpringBoot 3 + Vue 3 + MySQL + Redis），本科毕设 / 求职项目
+- **当前阶段**：Step 0 骨架已完成并通过验证；下一步 **Step 1：认证与权限闭环**
+- **架构**：**模块化单体**，不拆微服务（见 `docs/adr/0001`）
+- **开发顺序**：严格按 `docs/04-分步实施计划.md` 的 Step 0→13，一次只做一个
+- **验收**：每一步都要跑通该 Step 的验收命令，并更新本文件 §8 与 `docs/04` 的勾选
+- **最重要的一句话**：先读 `docs/01-技术方案.md` 与对应 Step，再动代码；不要凭直觉加框架
+
+---
+
+## 1. 项目是什么
+
+面向高校的**高并发选课系统**：
+
+- 学生在选课洪峰下抢有限名额，系统要保证**不超卖**且**不违反培养约束**（时间冲突、学分上限、先修课、同课多班）
+- 关键技术：Redis + Lua 预扣、Redis Stream 削峰、消费端幂等与对账、Caffeine + Redis 两级缓存、令牌桶限流、JWT + RBAC、LLM 选课顾问
+- 交付目标：可运行系统 + 压测数据 + 完整文档 + 可答辩
+
+设计文档是"为什么"，分步计划是"做什么"，本文件是"怎么接手"。
+
+---
+
+## 2. 当前状态
+
+**完成情况**
+
+| Step | 名称 | 状态 |
+|---|---|---|
+| 0 | 项目骨架 | ✅ 已完成 |
+| 1 | 认证与权限闭环 | ⬜ 待开始 |
+| 2 | 基础数据与教学班 | ⬜ 待开始 |
+| 3 | 选课核心（串行正确版） | ⬜ 待开始 |
+| 4 | Redis 预扣减 | ⬜ 待开始 |
+| 5 | 异步落库与最终一致 | ⬜ 待开始 |
+| 6 | 缓存与查询优化 | ⬜ 待开始 |
+| 7 | 限流与降级 | ⬜ 待开始 |
+| 8 | 可观测性 | ⬜ 待开始 |
+| 9 | AI 选课顾问 | ⬜ 待开始 |
+| 10 | 候补队列 | ⬜ 待开始 |
+| 11 | 前端功能完善 | ⬜ 待开始 |
+| 12 | 测试与压测 | ⬜ 待开始 |
+| 13 | 工程化交付 | ⬜ 待开始 |
+
+**最近一次验证（2026-12-22）**
+
+| 项 | 结果 |
+|---|---|
+| `mvn -B -ntp -DskipTests package` | ✅ BUILD SUCCESS |
+| `mvn -B -ntp test` | ✅ 3 tests passed |
+| `npm run build` | ✅ vue-tsc + vite build 通过（约 11s） |
+| MySQL/Redis 容器 | ✅ healthy（3307 / 6380） |
+| Flyway V1/V2 | ✅ 24 张表 + 种子数据执行成功 |
+| 登录 `student01/123456` | ✅ code=0，返回 STUDENT |
+| `GET /courses`（带 token） | ✅ total=8 |
+| `POST /courses`（admin + 幂等） | ✅ 第一次成功，同请求号第二次 40901 |
+| `POST /courses`（student） | ✅ 40300 无权限 |
+| `/api/actuator/health` | ✅ UP（db/redis UP） |
+| `/api/v3/api-docs`、`/api/swagger-ui/index.html` | ✅ 200 |
+
+> 冒烟测试留下的测试课程（CS9999）已删除，数据库仍是干净的种子数据。
+
+**下一步：** 从 `Step 1` 开始。入口 Prompt 见 §7.2。
+
+---
+
+## 3. 快速开始
+
+### 3.1 依赖
+
+| 工具 | 版本 | 说明 |
+|---|---|---|
+| JDK | 17 | `JAVA_HOME=C:\Program Files\Java\jdk-17.0.19+10`；**PATH 上的 `java` 是 8，不要直接用** |
+| Maven | 3.9.9 | `D:\apache-maven-3.9.9`；本地仓库 `D:\m2\repository` |
+| Node | 22.23.3 | npm 10.9.9，registry 为 npmmirror |
+| Docker | 29.x | 本机已有 `mysql:8.0.33`、`redis:7` 镜像 |
+| Git | 已配置 | 仓库在 `D:\TestProject` |
+
+### 3.2 启动
+
+```powershell
+cd D:\TestProject
+
+# 1. 起依赖（MySQL 3307 / Redis 6380）
+docker compose up -d
+docker compose ps            # 期望两个 healthy
+
+# 2. 起后端（自动执行 Flyway）
+cd backend
+mvn -B -ntp spring-boot:run  # 等价于 profile=dev，端口 8080，前缀 /api
+# 健康检查：http://localhost:8080/api/actuator/health
+
+# 3. 起前端（另开终端）
+cd ..\frontend
+npm install                  # 首次
+npm run dev                  # http://localhost:5173
+```
+
+也可以用脚本（ASCII 内容）：`scripts\start-infra.ps1`、`scripts\dev-backend.ps1`、`scripts\dev-frontend.ps1`。
+
+### 3.3 冒烟验证（复制即用）
+
+```powershell
+$base = 'http://localhost:8080/api'
+
+# 登录
+$login = Invoke-RestMethod -Uri "$base/auth/login" -Method Post `
+  -Body ([Text.Encoding]::UTF8.GetBytes((@{username='student01';password='123456'} | ConvertTo-Json))) `
+  -ContentType 'application/json; charset=utf-8'
+$token = $login.data.accessToken
+
+# 课程列表
+(Invoke-RestMethod -Uri "$base/courses?page=1&size=3" -Headers @{Authorization="Bearer $token"}).data.total  # 期望 8
+
+# 未认证应为 401
+try { Invoke-RestMethod -Uri "$base/courses" } catch { $_.Exception.Response.StatusCode.value__ }  # 期望 401
+```
+
+> PowerShell 的 `curl.exe -d '{"a":"b"}'` 会丢引号导致 40000；请用 `Invoke-RestMethod` + UTF-8 字节，或把 JSON 写文件再 `--data-binary "@file"`。控制台中文乱码只是编码显示问题，接口实际返回正确的 UTF-8。
+
+### 3.4 演示账号
+
+| 账号 | 密码 | 角色 |
+|---|---|---|
+| admin | 123456 | ADMIN |
+| student01 | 123456 | STUDENT |
+| teacher01 / teacher02 | 123456 | TEACHER |
+
+### 3.5 常用地址
+
+| 地址 | 说明 |
+|---|---|
+| `http://localhost:5173` | 前端 |
+| `http://localhost:8080/api` | 后端 Base URL |
+| `http://localhost:8080/api/swagger-ui/index.html` | Swagger UI |
+| `http://localhost:8080/api/v3/api-docs` | OpenAPI JSON |
+| `http://localhost:8080/api/actuator/health` | 健康检查 |
+| `http://localhost:8080/api/actuator/prometheus` | 指标 |
+
+---
+
+## 4. 仓库地图
+
+```
+D:\TestProject
+├── AGENT.md              ← 你正在读的文件
+├── README.md             项目介绍与快速开始
+├── docker-compose.yml    mysql(3307)/redis(6380)；--profile app 起前后端
+├── .env.example          环境变量模板（.env 不入库）
+├── .github/workflows/ci.yml
+├── scripts/              本地启动脚本
+├── docs/
+│   ├── 01-技术方案.md    架构、并发、缓存、限流、AI、安全、可观测性
+│   ├── 02-数据库设计.md  24 张表、E-R、索引、种子数据
+│   ├── 03-接口设计.md    规范、错误码、接口清单与示例
+│   ├── 04-分步实施计划.md ★ 开发顺序唯一准绳
+│   ├── 05-测试与压测方案.md
+│   └── adr/              技术决策记录（0001 单体、0002 Redis Stream、0003 springdoc）
+├── backend/
+│   ├── pom.xml
+│   ├── Dockerfile
+│   └── src/main
+│       ├── java/com/campus/selection
+│       │   ├── common/       Result、ErrorCode、BizException、TraceIdFilter、GlobalExceptionHandler、idempotent
+│       │   ├── config/       Security、MybatisPlus、Redis、CORS、OpenAPI
+│       │   ├── security/     JwtTokenProvider、JwtAuthenticationFilter、LoginUser、RestSecurityHandler
+│       │   └── module/       auth、course、user（后续 auth/selection/term/ai/...）
+│       └── resources
+│           ├── application.yml / dev / prod
+│           ├── db/migration/V1__init_schema.sql、V2__seed_data.sql
+│           ├── mapper/CourseMapper.xml
+│           └── scripts/seat_deduct.lua、seat_release.lua、rate_limit.lua
+└── frontend/
+    ├── package.json、vite.config.ts、tsconfig.json、Dockerfile、nginx.conf
+    └── src/{main.ts,App.vue,router,stores,api,layout,views,types,styles}
+```
+
+**各模块定位：**
+
+- `common`：全局能力，不放业务
+- `security`：JWT 与登录态，不写业务逻辑
+- `module/*`：业务模块；模块内固定 `controller/service/mapper/entity/dto/vo`
+- `resources/scripts/*.lua`：Redis 原子脚本（Step 4/7 使用）
+- `db/migration`：**只增不改**
+
+---
+
+## 5. 技术栈与版本（已锁定）
+
+| 组件 | 版本 | 备注 |
+|---|---|---|
+| Spring Boot | 3.5.16 | |
+| Java | 17 | |
+| MyBatis-Plus | 3.5.19 | 另引入 `mybatis-plus-jsqlparser`（分页必需） |
+| MySQL | 8.0.33 | 镜像已在本机 |
+| Redis | 7 | 镜像已在本机 |
+| springdoc-openapi | 2.8.13 | **不要引入 Knife4j**（见 §10） |
+| JJWT | 0.12.6 | |
+| Flyway | Boot 托管 | |
+| Caffeine | Boot 托管 | |
+| Vue | 3.5.x | |
+| Vite | 6.x | |
+| Element Plus | 2.9.x | |
+| Pinia | 2.3.x | |
+| ECharts | 5.5.x | |
+| TypeScript | 5.7.x | |
+
+**新增依赖的规矩**：先在 `docs/01` §3.4 选型表里补一行（用途/理由/备选），再改 `pom.xml` 或 `package.json`；能不加就不加。
+
+---
+
+## 6. 架构铁律
+
+### 6.1 不拆微服务
+
+- 禁止引入 Nacos、Gateway、OpenFeign、Seata、Spring Cloud 任一组件
+- 需要异步就用 Redis Stream，需要"配置中心"就用 `sys_config` 表 + 缓存
+- 理由见 `docs/adr/0001`；面试时这本身就是加分点
+
+### 6.2 后端分层
+
+```
+Controller  只做参数绑定、鉴权、调用 Service、返回 Result
+Service     业务编排、事务、缓存、校验
+Mapper      数据访问；优先 MyBatis-Plus Wrapper，复杂联表写 XML
+Entity      与表一一对应；不出 Controller
+DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
+```
+
+- 跨模块只能调用对方 Service，禁止跨模块调 Mapper
+- 不写"上帝类"；单个 Service 方法 ≤ 80 行，超了拆私有方法/组件
+- 纯逻辑（冲突检测、学分计算、先修校验）抽成无状态组件，便于单测
+
+### 6.3 响应与异常
+
+- 成功：`Result.ok(data)`；失败：`throw new BizException(ErrorCode.X)`
+- 平白无故不要 `Result.fail`（除了极少数非异常场景），更不要 catch 后吞掉
+- 新增错误码：`ErrorCode` 枚举 → `docs/03` §1.4 → 前端映射
+- 错误码规则：5 位，`41xxx` 课程、`42xxx` 选课、`43xxx` 限流、`44xxx` AI
+
+### 6.4 数据库
+
+- 表/字段 snake_case；逻辑删除字段 `deleted`；主键 `id`
+- 不建物理外键；不写 `SELECT *`（自定义 XML 要列字段）
+- 自定义 XML 必须手写 `deleted = 0`（逻辑删除插件不作用于 XML）
+- 迁移：只增不改；新脚本 `V3__xxx.sql`；本地验证 `docker compose down -v` 后全量迁移
+- 新表必须有中文 COMMENT；关键列必须有 COMMENT
+
+### 6.5 安全
+
+- 学生侧接口一律用 `SecurityUtils.currentUserId()`，不信任请求体里的 userId
+- 管理员接口 `@PreAuthorize("hasRole('ADMIN')")`
+- 密码只用 BCrypt；日志/响应中禁止出现密码、token
+- SQL 只用 `#{}` 参数绑定，禁止 `${}`
+
+### 6.6 日志与追踪
+
+- 日志格式已带 `[traceId]`；新链路不要自己打印 traceId
+- 在 Service 中需要关联请求时，用 `MDC.get("traceId")` 或把 `requestId` 显式传入
+- 关键业务打 INFO 并带业务标识（如 teachingClassId），异常打 WARN/ERROR
+
+### 6.7 代码风格
+
+- 4 空格缩进（Java），2 空格（TS/Vue）；UTF-8；LF
+- Lombok 可用；DTO 用 `@Getter/@Setter` 或用 record（响应对象优先 record）
+- 方法命名：`get/create/update/delete/page/list` + 领域名词；布尔值 `isXxx`/`hasXxx`
+- 不写"防滥用"的过度抽象；一个 Step 只解决这个 Step 的问题
+
+---
+
+## 7. 开发流程
+
+### 7.1 接手一个 Step 的固定动作
+
+1. **读**：本文件 §2 与 §8 → `docs/04` 对应 Step → `docs/01` 相关章节 → `docs/03` 相关接口
+2. **确认环境**：`docker compose up -d`、后端起得来、`/actuator/health` 为 UP
+3. **列清单**：把 Step 的「任务」抄成 todo，一项项勾
+4. **写代码**：先实体/Mapper → 纯逻辑组件 + 单测 → Service → Controller
+5. **自测**：单测 → 接口验收（Step 的验收命令）→ 用 Swagger 点一遍
+6. **收尾**：更新 `docs/03`、`docs/01`（如设计有变）、`docs/04` 勾选、本文件 §2/§8 进度
+7. **提交**：`feat(stepN): ...`，小步提交；提交前 `git status` 检查无构建产物/密钥
+8. **交接**：在 §11 变更记录写一行
+
+**不允许**跳过验收、不允许"先欠着文档"、不允许把两个 Step 揉在一起做（除明确并行）。
+
+### 7.2 给 Agent 的入口 Prompt（可直接复用）
+
+```
+请按 docs/04-分步实施计划.md 实现 Step N（名称）。
+开始前请先阅读：AGENT.md、docs/04 的该 Step、docs/01 的相关章节、docs/03 的相关接口。
+要求：
+1. 严格按 Step 的任务清单实现，不越界做后续 Step 的内容；
+2. 遵循 AGENT.md §6 的架构铁律（模块化单体、分层、统一异常、错误码同步）；
+3. 完成后跑通该 Step 的验收命令，并贴出关键输出；
+4. 更新 docs/04 的勾选、AGENT.md §2 与 §8 的进度、文档中受影响的接口/设计；
+5. 用中文说明：改了什么、怎么验证的、还有什么坑。
+```
+
+### 7.3 新增一个接口的 checklist
+
+- [ ] DTO（`@Valid`）+ VO
+- [ ] Service 方法（事务/缓存/权限）
+- [ ] Controller（`@Tag`、`@Operation`、`@PreAuthorize`、`@Idempotent` 视情况）
+- [ ] 错误码（如需）→ `ErrorCode` + `docs/03 §1.4`
+- [ ] `docs/03 §2` 接口清单状态更新 + 示例
+- [ ] 单测（Service 纯逻辑或 Mock）
+- [ ] Swagger 点一遍（`/api/swagger-ui/index.html`）
+
+---
+
+## 8. 进度看板（每次做完一个 Step 更新这里）
+
+| Step | 状态 | 完成日期 | 备注 |
+|---|---|---|---|
+| 0 | ✅ | 2026-12-22 | 骨架 + 冒烟通过 |
+| 1 | ⬜ | | 下一步 |
+| 2 | ⬜ | | |
+| 3 | ⬜ | | |
+| 4 | ⬜ | | |
+| 5 | ⬜ | | |
+| 6 | ⬜ | | |
+| 7 | ⬜ | | |
+| 8 | ⬜ | | |
+| 9 | ⬜ | | |
+| 10 | ⬜ | | |
+| 11 | ⬜ | | |
+| 12 | ⬜ | | |
+| 13 | ⬜ | | |
+
+---
+
+## 9. 文档地图
+
+| 想知道 | 看 |
+|---|---|
+| 为什么这么设计 | `docs/01-技术方案.md` |
+| 表结构/索引/种子数据 | `docs/02-数据库设计.md` |
+| 接口/错误码/示例 | `docs/03-接口设计.md` |
+| 下一步做什么 | `docs/04-分步实施计划.md` |
+| 怎么测/怎么压 | `docs/05-测试与压测方案.md` |
+| 为什么不用微服务 / 为什么用 Redis Stream / 为什么不用 Knife4j | `docs/adr/0001~0003` |
+| 怎么跑起来、有什么坑 | 本文件 §3、§10 |
+
+---
+
+## 10. 已知坑（踩过，别再踩）
+
+1. **PATH 上的 `java` 是 1.8**，而 `JAVA_HOME` 是 JDK 17。`mvn` 用的是 JAVA_HOME，没问题；但 `java -jar target/xxx.jar` 会报 `UnsupportedClassVersionError`。直接用 `mvn spring-boot:run`，或显式用 `C:\Program Files\Java\jdk-17.0.19+10\bin\java.exe`。
+2. **端口冲突**：本机 3306/6379 已被占用，所以本项目固定 3307/6380；改端口要同步 `application.yml`、`docker-compose.yml`、文档。
+3. **Knife4j 4.5.0 与 springdoc 2.8 二进制不兼容**（`getGroupConfigs()` 返回类型变了）。已移除 Knife4j，不要加回来；文档用 Swagger UI。
+4. **不要用 `@MapperScan` 扫根包**，会把接口误注册为 Mapper。改用每个 Mapper 上的 `@Mapper` 注解。
+5. **`JwtAuthenticationFilter` 不能声明为 Spring Bean**，否则会被 Servlet 容器和 Spring Security 各注册一次。当前在 `SecurityConfig` 里 `new`，注入 `StringRedisTemplate` 时同样在配置类内构造。
+6. **Flyway 迁移只增不改**。要重置就 `docker compose down -v`（会清空数据）。V2 种子账号密码都是 `123456`，BCrypt 密文已固化在脚本里。
+7. **自定义 XML 不套逻辑删除**：`WHERE ... AND deleted = 0` 要手写。
+8. **TEXT/JSON 列不写 `DEFAULT NULL`**，MySQL 会报错；已处理。
+9. **PowerShell 的 `curl.exe -d` 会吃掉 JSON 引号**，导致 `40000 参数校验失败`；用 `Invoke-RestMethod` 或 `--data-binary "@file"`。控制台中文乱码是显示问题，不要误判为接口问题。
+10. **`@Validated` 放在 Controller 上**才能对 `@RequestParam` 的 `@Min/@Max` 生效（`CourseController` 已加）。
+11. **测试课程 CS9999 已清理**；如果自己造了测试数据，记得清理或 `down -v` 重置。
+12. **前端大包**：Element Plus + ECharts 全量导入导致 chunk 大；已配 `manualChunks`，警告阈值调到 1200。若嫌大，后续可改按需导入（Step 11 可选）。
+13. **`StringRedisTemplate` 用于 Lua/计数/幂等**；`RedisTemplate<String,Object>` 带默认类型信息（JSON），不要混用。
+14. **幂等注解不强制**：请求未带 `X-Request-Id` 时直接放行；核心选课最终靠数据库唯一索引兜底。
+15. **`@EnableCaching` + Caffeine**：`CourseService.detail` 目前是 L1 缓存；Step 6 会替换成两级缓存，注意清掉旧注解避免双重缓存。
+16. **CI 里 `npm ci` 需要 `package-lock.json`**：已在仓库中，不要删。
+17. **`mvn test` 目前只有 3 个单测**，没有 Spring 上下文测试；要加集成测试请用 Testcontainers，否则会因连不上 DB/Redis 失败。
+18. **Spring Boot 3.5.16 与 springdoc 2.8.13** 已验证可用；升级前先看 `docs/adr/0003`。
+
+---
+
+## 11. 变更记录
+
+| 日期 | 变更 | 负责人 |
+|---|---|---|
+| 2026-12-22 | 初始骨架：后端/前端/数据库/文档/部署/CI/ADR | 初始搭建 |
+| | | |
+
+---
+
+## 12. 待办与下一步
+
+**立即下一步：Step 1 认证与权限闭环**
+
+- 详见 `docs/04-分步实施计划.md` Step 1
+- 关键交付：refresh/logout/黑名单、登录失败锁定、登录日志、操作日志、菜单接口、用户管理
+
+**后续：** Step 2 → 3 → 4 → 5（并发主线）→ 6/7/8（性能与可观测）→ 9/10（AI/候补）→ 11（前端）→ 12（测试压测）→ 13（交付）
+
+**如果要砍功能：** 先砍 Step 10（候补）、Step 9 降级为纯规则、Step 8 的 Grafana 面板降为 Prometheus 指标；**并发主线（3/4/5）与工程化（12/13）不能砍**。
+
+---
+
+## 13. 禁止事项
+
+- ❌ 引入微服务相关组件
+- ❌ 引入 Knife4j（版本不兼容）
+- ❌ 在代码里写死密钥/密码/API Key
+- ❌ 修改已执行过的 Flyway 脚本
+- ❌ 跳过验收或文档直接进入下一步
+- ❌ 用 `SELECT *`、`${}` 拼接 SQL
+- ❌ 把 `Entity` 直接作为接口入参/出参
+- ❌ 为了"看起来高级"而堆框架（Netty、Seata、ES 等，除非有 ADR 说明）
+- ❌ 提交构建产物（`target/`、`node_modules/`、`dist/`）或 `.env`
