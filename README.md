@@ -5,6 +5,7 @@
 >
 > GitHub 仓库：https://github.com/zheng-sijin/campus-course-selection
 > 接口契约：[接口文档总览](https://github.com/zheng-sijin/campus-course-selection/issues/2) · 项目笔记：[接手须知与开发日志](https://github.com/zheng-sijin/campus-course-selection/issues/1)
+> 本地项目笔记：[PROJECT_NOTES.md](./PROJECT_NOTES.md) · 开发流程：[docs/GITHUB-WORKFLOW.md](./docs/GITHUB-WORKFLOW.md)
 
 [![CI](.github/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
 ![Java](https://img.shields.io/badge/Java-17-orange)
@@ -95,6 +96,7 @@ npm run dev                   # 5173，代理 /api -> 8080
 ```
 .
 ├── AGENT.md                 ★ Agent / 开发者接手说明（先读它）
+├── PROJECT_NOTES.md          本地项目笔记主档（流程/状态/方案/提交日志）
 ├── docs/                    方案、数据库、接口、分步计划、测试、ADR、协作流程
 ├── backend/                 Spring Boot 3 后端
 ├── frontend/                Vue 3 前端
@@ -109,6 +111,7 @@ npm run dev                   # 5173，代理 /api -> 8080
 
 本项目采用**后端先行、Issue 驱动契约**的协作方式：
 
+- **先方案、后开发**：每个 Step 先拆成“每个任务 1~2 个接口”的任务表，产出 `docs/plans/step-N-方案.md`，**经用户确认后**才写代码；未确认前不开发；
 - 后端在 `backend/dev` 开发；每次提交后同步更新 GitHub 的接口文档 Issue 与项目笔记 Issue；
 - 后端完成后，前端 Agent 阅读带 `api-ready` 标签的 `api-doc` Issue，在 `frontend/dev` 开发；
 - `main` 为集成分支。
@@ -117,6 +120,8 @@ npm run dev                   # 5173，代理 /api -> 8080
 
 - [AGENT.md](./AGENT.md)：工程规范、当前进度、已知坑
 - [docs/GITHUB-WORKFLOW.md](./docs/GITHUB-WORKFLOW.md)：分支、Issue 维护、每次提交的固定动作
+- [PROJECT_NOTES.md](./PROJECT_NOTES.md)：本地项目笔记主档（流程、待确认、步骤方案索引、提交日志）
+- [docs/plans/README.md](./docs/plans/README.md)：Step 任务拆分与方案模板（开发前必须经用户确认）
 - GitHub Issues：[项目笔记 #1](https://github.com/zheng-sijin/campus-course-selection/issues/1) · [接口文档总览 #2](https://github.com/zheng-sijin/campus-course-selection/issues/2) · [Step 1 契约 #3](https://github.com/zheng-sijin/campus-course-selection/issues/3)
 
 ---
@@ -132,13 +137,15 @@ npm run dev                   # 5173，代理 /api -> 8080
 | [docs/04-分步实施计划.md](./docs/04-分步实施计划.md) | Step 0~13 的实施顺序与验收标准 |
 | [docs/05-测试与压测方案.md](./docs/05-测试与压测方案.md) | 测试分层、JMeter 场景、故障演练 |
 | [docs/GITHUB-WORKFLOW.md](./docs/GITHUB-WORKFLOW.md) | 前后端分离协作、Issue 契约与每次提交同步流程 |
+| [PROJECT_NOTES.md](./PROJECT_NOTES.md) | 本地项目笔记主档：流程、当前状态、待确认、提交日志 |
+| [docs/plans/](./docs/plans/README.md) | Step 任务拆分与开发方案（用户确认后才开发） |
 | [docs/adr/](./docs/adr/) | 架构决策记录 |
 
 ---
 
 ## 当前状态
 
-**Step 0（骨架）已完成**；**Step 1（认证与权限闭环）已完成**；下一步 **Step 2（基础数据与教学班管理）**。
+**Step 0（骨架）已完成**；**Step 1（认证与权限闭环）已完成**；**当前已暂停**，下一步 Step 2（基础数据与教学班管理）需先提交任务拆分与开发方案，经用户确认后再开发。
 
 Step 1 已交付：
 
@@ -150,6 +157,7 @@ Step 1 已交付：
 
 - GitHub 仓库已建立，`main` / `backend/dev` 已推送；
 - 项目笔记、接口文档总览、Step 1 契约已建立并置顶（#3 已 `api-ready`）；
+- 开发流程 v2：每个 Step 先拆任务、先出方案，用户确认后再开发（见 `PROJECT_NOTES.md`、`docs/plans/`）；
 - 每次提交必须同步 Issue（见 [docs/GITHUB-WORKFLOW.md](./docs/GITHUB-WORKFLOW.md)）；
 - 后端完成后由前端 Agent 阅读 `api-ready` 的接口 Issue，在 `frontend/dev` 开发。
 

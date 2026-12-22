@@ -6,15 +6,17 @@
 > GitHub 仓库：https://github.com/zheng-sijin/campus-course-selection
 > 当前开发分支：`backend/dev`（前端阶段：`frontend/dev`；集成：`main`）
 > Issue 看板：[项目笔记 #1](https://github.com/zheng-sijin/campus-course-selection/issues/1) · [接口文档总览 #2](https://github.com/zheng-sijin/campus-course-selection/issues/2) · [Step 1 契约 #3](https://github.com/zheng-sijin/campus-course-selection/issues/3)
+> 本地项目笔记：[PROJECT_NOTES.md](./PROJECT_NOTES.md) · Step 方案：[docs/plans/README.md](./docs/plans/README.md)
 
 ---
 
 ## 0. 三十秒版本
 
 - **项目**：校园课程抢选平台（SpringBoot 3 + Vue 3 + MySQL + Redis），本科毕设 / 求职项目
-- **当前阶段**：Step 0 骨架、**Step 1 认证与权限闭环** 均已完成（2026-12-22）；下一步 **Step 2：基础数据与教学班管理**
+- **当前阶段**：Step 0 骨架、**Step 1 认证与权限闭环** 均已完成（2026-12-22）；**已暂停**，下一步 Step 2 需先提交任务拆分与开发方案、经用户确认后再开发
 - **架构**：**模块化单体**，不拆微服务（见 `docs/adr/0001`）
 - **开发顺序**：严格按 `docs/04-分步实施计划.md` 的 Step 0→13，一次只做一个
+- **开发流程（2026-12-22 起）**：每个 Step 先拆成 1~2 个接口的小任务 → 写 `docs/plans/step-N-方案.md` → **用户确认方案后**才写代码；详细见 §7.0
 - **验收**：每一步都要跑通该 Step 的验收命令，并更新本文件 §8 与 `docs/04` 的勾选
 - **GitHub 协作**：前后端分离、后端先行；**每次提交后**必须维护接口文档 Issue 与项目笔记 Issue，见 `docs/GITHUB-WORKFLOW.md`
 - **最重要的一句话**：先读 `docs/01-技术方案.md` 与对应 Step，再动代码；不要凭直觉加框架
@@ -85,7 +87,7 @@
 | 项目笔记 | [#1 接手须知与开发日志](https://github.com/zheng-sijin/campus-course-selection/issues/1)（每次提交更新 + 评论） |
 | 操作手册 | `docs/GITHUB-WORKFLOW.md`；Issue 维护脚本 `scripts/github/issue.mjs`；验收脚本 `scripts/smoke-step1.ps1` |
 
-**下一步：** Step 2 基础数据与教学班管理（先读 `docs/04` Step 2，按流程创建 Step 2 接口契约 Issue 后实现）。入口 Prompt 见 §7.2。
+**下一步：** Step 2 基础数据与教学班管理——**尚未开始、已暂停**；需先提交 `docs/plans/step-2-方案.md` 并经用户确认，之后才创建 Step 2 契约 Issue 与开发任务。入口 Prompt 见 §7.2。
 
 ---
 
@@ -170,6 +172,7 @@ try { Invoke-RestMethod -Uri "$base/courses" } catch { $_.Exception.Response.Sta
 D:\TestProject
 ├── AGENT.md              ← 你正在读的文件
 ├── README.md             项目介绍与快速开始
+├── PROJECT_NOTES.md      本地项目笔记主档（流程/状态/方案索引/提交日志）
 ├── docker-compose.yml    mysql(3307)/redis(6380)；--profile app 起前后端
 ├── .env.example          环境变量模板（.env 不入库）
 ├── .github/workflows/ci.yml
@@ -180,6 +183,7 @@ D:\TestProject
 │   ├── 04-分步实施计划.md ★ 开发顺序唯一准绳
 │   ├── 05-测试与压测方案.md
 │   ├── GITHUB-WORKFLOW.md 前后端协作、Issue 契约与每次提交同步流程
+│   ├── plans/            Step 方案（step-N-方案.md；用户确认前不得开发）
 │   └── adr/              技术决策记录（0001 单体、0002 Redis Stream、0003 springdoc）
 ├── scripts/
 │   ├── start-infra.ps1 / dev-backend.ps1 / dev-frontend.ps1
@@ -299,22 +303,35 @@ DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
 
 ## 7. 开发流程
 
-### 7.1 接手一个 Step 的固定动作
+### 7.0 Step 任务拆分与方案审批（2026-12-22 起强制，先于开发）
 
-1. **读**：本文件 §2 与 §8 → `docs/04` 对应 Step → `docs/01` 相关章节 → `docs/03` 相关接口
-2. **确认环境**：`docker compose up -d`、后端起得来、`/actuator/health` 为 UP
-3. **列清单**：把 Step 的「任务」抄成 todo，一项项勾
-4. **写代码**：先实体/Mapper → 纯逻辑组件 + 单测 → Service → Controller
-5. **自测**：单测 → 接口验收（Step 的验收命令）→ 用 Swagger 点一遍
-6. **收尾**：更新 `docs/03`、`docs/01`（如设计有变）、`docs/04` 勾选、本文件 §2/§8 进度
-7. **提交并推送**：`feat(stepN): ...`，小步提交；提交前 `git status` 检查无构建产物/密钥；`git push origin backend/dev`
-8. **同步 GitHub Issue**：每次提交后更新 #1 项目笔记、#2 变更日志、对应 `api-doc` 契约 Issue（见 §7.4 与 `docs/GITHUB-WORKFLOW.md`）
-9. **交接**：在 §11 变更记录写一行；需要前端接手的模块打 `api-ready`
+> 用户要求“一小步一小步来”：**先细化任务、先出方案、用户确认后才写代码**。完整规则见 `docs/GITHUB-WORKFLOW.md` §0 与 `docs/plans/README.md`。
 
-**不允许**跳过验收、不允许"先欠着文档"、不允许把两个 Step 揉在一起做（除明确并行）。
+1. **读**：本文件 §2/§8 → `docs/04` 对应 Step → `docs/01` 相关章节 → `docs/03` 相关接口。
+2. **拆任务**：每个任务只负责 **1 个接口** 或 **1~2 个强联动接口**（如“教学班列表 + 详情”）；超过 2 个接口必须再拆。每个任务写清：目标、负责接口、依赖、写入范围、验收、负责人。
+3. **写方案**：产出 `docs/plans/step-N-方案.md`（模板见 `docs/plans/README.md`），内容含：目标/范围、任务表、接口契约草案、数据/迁移/错误码、缓存/事务/安全、风险、测试与验收、提交计划。
+4. **展示并等待确认**：在对话中向用户展示方案摘要；**用户明确回复同意前**：不写该 Step 业务代码、不创建该 Step 的 `api-doc` Issue、不派发开发任务、不开始下一步。用户有修改意见 → 修订并重新展示。
+5. **确认后**：把确认日期、原话摘要、追加约束写入方案与 `PROJECT_NOTES.md`；再创建 Step 的 `api-doc` Issue 与共享任务，开始按任务开发。
+6. **开发与提交**：按任务小步推进；每次提交后仍同步 Issue/项目笔记；全部任务完成并通过 Step 验收后，标 `api-ready` 并向用户汇报，等待下一步方案确认。
+
+### 7.1 接手一个 Step 的固定动作（v2）
+
+1. **读**：本文件 §2 与 §8 → `docs/04` 对应 Step → `docs/01` 相关章节 → `docs/03` 相关接口 → `docs/plans/` 是否有已确认方案。
+2. **方案 Gate**：按 §7.0 拆任务、写 `docs/plans/step-N-方案.md`、向用户展示并等待确认；未确认前不开发。
+3. **确认环境**（方案确认后）：`docker compose up -d`、后端起得来、`/actuator/health` 为 UP。
+4. **按任务写代码**：先实体/Mapper → 纯逻辑组件 + 单测 → Service → Controller；每个任务独立验收、小步提交。
+5. **自测**：相关单测 → 接口验收（Step 的验收命令/smoke）→ 用 Swagger 点一遍。
+6. **收尾**：更新 `docs/03`、`docs/01`（如设计有变）、`docs/04` 勾选、本文件 §2/§8 进度、`PROJECT_NOTES.md`。
+7. **提交并推送**：`feat(stepN): ...`，小步提交；提交前 `git status` 检查无构建产物/密钥；`git push origin backend/dev`。
+8. **同步 GitHub Issue**：每次提交后更新对应 `api-doc` 契约 Issue、#2 变更日志、#1 项目笔记与 `PROJECT_NOTES.md`（见 §7.4 与 `docs/GITHUB-WORKFLOW.md`）。
+9. **交接**：在 §11 变更记录写一行；Step 通过验收后打 `api-ready` 并汇报用户，等待下一步方案的确认。
+
+**不允许**跳过方案确认与验收、不允许"先欠着文档/Issue"、不允许把两个 Step 揉在一起做（除明确并行）。
 
 ### 7.4 GitHub Issue 协作（硬性要求）
 
+- **本地项目笔记**：`PROJECT_NOTES.md` 是本地主档；每次提交、方案确认、Step 完成都要更新；GitHub #1 同步摘要 + 提交日志 + 评论。
+- **Step 方案**：`docs/plans/step-N-方案.md`；未经用户确认的方案只能算草案，不能据此开发。
 - **每次提交后**（不是每个 Step 结束后）都要更新：
   1. 对应 `api-doc` Issue：字段/示例/错误码/行为/验收记录/变更记录；
   2. [#2 接口文档总览](https://github.com/zheng-sijin/campus-course-selection/issues/2)：追加提交变更日志，错误码变化同步表；
@@ -323,7 +340,7 @@ DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
 - Issue 的维护用 `scripts/github/issue.mjs`（凭据从 GCM 读取，不要打印/提交 token）：
   ```powershell
   node scripts/github/issue.mjs view 3
-  node scripts/github/issue.mjs edit 3 --body-file "$env:TEMP\api-step1.md"
+  node scripts/github/issue.mjs edit 4 --body-file "$env:TEMP\api-step2.md"
   node scripts/github/issue.mjs comment 1 --body-file "$env:TEMP\commit-note.md"
   ```
 - 前端 Agent 接手：只读 `api-ready` 的 `api-doc` Issue 开发（详见 `docs/GITHUB-WORKFLOW.md` §7）。
@@ -332,14 +349,15 @@ DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
 ### 7.2 给 Agent 的入口 Prompt（可直接复用）
 
 ```
-请按 docs/04-分步实施计划.md 实现 Step N（名称）。
-开始前请先阅读：AGENT.md、docs/04 的该 Step、docs/01 的相关章节、docs/03 的相关接口。
+请按 docs/04-分步实施计划.md 规划 Step N（名称）。
+开始前请先阅读：AGENT.md、docs/04 的该 Step、docs/01 的相关章节、docs/03 的相关接口、docs/plans/。
 要求：
-1. 严格按 Step 的任务清单实现，不越界做后续 Step 的内容；
-2. 遵循 AGENT.md §6 的架构铁律（模块化单体、分层、统一异常、错误码同步）；
-3. 完成后跑通该 Step 的验收命令，并贴出关键输出；
-4. 更新 docs/04 的勾选、AGENT.md §2 与 §8 的进度、文档中受影响的接口/设计；
-5. 用中文说明：改了什么、怎么验证的、还有什么坑。
+1. 先不要写代码：把 Step 拆成“每个任务 1~2 个接口”的任务表，产出 docs/plans/step-N-方案.md，向用户展示并等待确认；
+2. 用户确认后，严格按已确认方案与 Step 任务清单实现，不越界做后续 Step 的内容；
+3. 遵循 AGENT.md §6 的架构铁律（模块化单体、分层、统一异常、错误码同步）；
+4. 每个任务完成后跑相关单测/接口验收并小步提交；Step 完成后跑通验收命令，贴出关键输出；
+5. 每次提交后同步对应 API Issue、#2、#1 与 PROJECT_NOTES.md；更新 docs/04 勾选与 AGENT.md 进度；
+6. 用中文说明：改了什么、怎么验证的、还有什么坑。
 ```
 
 ### 7.3 新增一个接口的 checklist
@@ -386,6 +404,8 @@ DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
 | 怎么测/怎么压 | `docs/05-测试与压测方案.md` |
 | 为什么不用微服务 / 为什么用 Redis Stream / 为什么不用 Knife4j | `docs/adr/0001~0003` |
 | 怎么跑起来、有什么坑 | 本文件 §3、§10 |
+| 开发流程、Step 任务拆分与方案审批 | `docs/GITHUB-WORKFLOW.md` §0、本文件 §7.0、`docs/plans/README.md` |
+| 当前状态、待确认事项、提交日志 | `PROJECT_NOTES.md`（本地主档）与 GitHub #1 |
 
 ---
 
@@ -427,17 +447,20 @@ DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
 | 2026-12-22 | 初始骨架：后端/前端/数据库/文档/部署/CI/ADR | 初始搭建 |
 | 2026-12-22 | 建立 GitHub 仓库、`backend/dev` 分支与 Issue 协作工作流；新增 `docs/GITHUB-WORKFLOW.md`、`scripts/github/issue.mjs`；Step 1 契约 Issue #3 | Lead |
 | 2026-12-22 | Step 1 认证与权限闭环：refresh/logout/锁定/黑名单/登录日志/操作日志/菜单/用户管理/角色；新增 V3 迁移与 `scripts/smoke-step1.ps1`；113 tests、smoke 85/0 | Lead + backend-auth + backend-user + reviewer |
+| 2026-12-22 | 开发流程 v2：Step 拆成 1~2 接口的小任务、方案先经用户确认再开发；新增 `PROJECT_NOTES.md`、`docs/plans/README.md`；暂停 Step 2 开发等待确认 | Lead |
 | | | |
 
 ---
 
 ## 12. 待办与下一步
 
-**立即下一步：Step 2 基础数据与教学班管理**
+**当前状态：已暂停，等待用户确认流程**
 
-- 详见 `docs/04-分步实施计划.md` Step 2（学院/专业/学期/先修/教学班/上课时间 + 缓存）
-- 先在 GitHub 创建 Step 2 的 `api-doc` 契约 Issue（继承 #2 约定），再实现、验收、提交并同步 Issue
-- Step 1 接口契约见 #3（已 `api-ready`）；前端暂不启动，等后端 Steps 2–10 完成或按 Lead 约定分阶段交接
+- Step 1 已完成（`b3ff7bf`，113 tests、smoke 85/0，#3 `api-ready`）
+- **Step 2 尚未开始**：未写代码、未创建 Step 2 `api-doc` Issue、未派发开发任务
+- 下一步：用户确认流程后，Lead 先提交 `docs/plans/step-2-方案.md`（任务拆分 + 接口契约草案 + 验收计划），**经用户确认后**再创建 Step 2 契约 Issue 与任务并开发
+
+**Step 2 范围预告**（`docs/04` Step 2）：学院/专业、学期/当前学期、先修关系（自环/成环校验）、教学班分页/详情/创建/修改、上课时间整班覆盖；错误码 41101–41106；字典缓存；`selectByIdForUpdate` 与 Step 4 预热占位。
 
 **后续：** Step 2 → 3 → 4 → 5（并发主线）→ 6/7/8（性能与可观测）→ 9/10（AI/候补）→ 11（前端）→ 12（测试压测）→ 13（交付）
 
@@ -458,4 +481,6 @@ DTO/VO      入参/出参；出入参一律用 DTO/VO，不暴露 Entity
 - ❌ 提交构建产物（`target/`、`node_modules/`、`dist/`）或 `.env`
 - ❌ 在 `main` 直接开发（后端阶段用 `backend/dev`，前端阶段用 `frontend/dev`）
 - ❌ 提交后不同步 GitHub Issue（接口文档 / 项目笔记）；前端只能按 `api-ready` 契约开发
+- ❌ 未经用户明确确认 `docs/plans/step-N-方案.md` 就开始写该 Step 代码 / 创建该 Step 契约 Issue / 派发开发任务
+- ❌ 跳过 `PROJECT_NOTES.md` 与 #1 的同步；或把“方案草案”当成已确认方案
 - ❌ 打印或提交 GitHub token、密码、私钥
